@@ -1,0 +1,214 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmetics Store - Mỹ Phẩm Chính Hãng</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f9f6f7; color: #333; padding-bottom: 50px; }
+        header { background-color: #ff85a2; color: white; text-align: center; padding: 2rem; position: relative; }
+        header h1 { margin-bottom: 10px; }
+        
+        /* Bộ lọc & Tìm kiếm */
+        .search-container { max-width: 1200px; margin: 20px auto; padding: 0 15px; text-align: center; }
+        #search-input { width: 100%; max-width: 500px; padding: 12px 20px; border: 2px solid #ff85a2; border-radius: 25px; outline: none; font-size: 16px; }
+
+        /* Danh sách sản phẩm */
+        .products-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 25px; max-width: 1200px; margin: 0 auto; padding: 15px; }
+        .product-card { background: white; border-radius: 10px; padding: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); text-align: center; transition: 0.3s; }
+        .product-card:hover { transform: translateY(-5px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+        .product-img { width: 100%; height: 230px; object-fit: cover; border-radius: 8px; background-color: #eee; }
+        .product-title { font-size: 18px; font-weight: bold; margin: 12px 0 8px 0; color: #444; }
+        .product-price { color: #ff4d7d; font-size: 16px; font-weight: bold; margin-bottom: 15px; }
+        .btn-buy { background-color: #ff85a2; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.2s; }
+        .btn-buy:hover { background-color: #ff4d7d; }
+
+        /* Phân trang */
+        .pagination { display: flex; justify-content: center; align-items: center; margin: 30px 0; gap: 10px; }
+        .page-btn { background-color: white; border: 1px solid #ff85a2; color: #ff85a2; padding: 8px 16px; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        .page-btn.active, .page-btn:hover { background-color: #ff85a2; color: white; }
+        .page-btn:disabled { background-color: #ddd; border-color: #ddd; color: #aaa; cursor: not-allowed; }
+
+        /* Modal Đặt hàng & QR */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; padding: 15px; }
+        .modal-content { background: white; padding: 25px; border-radius: 12px; width: 100%; max-width: 550px; position: relative; max-height: 90vh; overflow-y: auto; text-align: center;}
+        .close-btn { position: absolute; top: 15px; right: 20px; font-size: 28px; cursor: pointer; color: #aaa; }
+        .close-btn:hover { color: #333; }
+        
+        .form-iframe { width: 100%; height: 450px; border: none; margin-top: 15px; }
+        .qr-section { display: none; margin-top: 15px; border-top: 2px dashed #ddd; padding-top: 20px; }
+        .qr-img { width: 220px; height: 220px; object-fit: contain; margin: 15px auto; border: 1px solid #ddd; padding: 5px; }
+        .btn-done { background-color: #28a745; color: white; border: none; padding: 10px 25px; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🌸 MyPhamStore 🌸</h1>
+        <p>Thế giới mỹ phẩm làm đẹp chính hãng</p>
+    </header>
+
+    <div class="search-container">
+        <input type="text" id="search-input" placeholder="Nhập tên mỹ phẩm cần tìm..." oninput="handleSearch()">
+    </div>
+
+    <div class="products-container" id="products-list"></div>
+
+    <div class="pagination" id="pagination-controls"></div>
+
+    <div class="modal" id="order-modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h3 id="modal-title">Đặt hàng sản phẩm</h3>
+            
+            <iframe id="google-form-iframe" class="form-iframe" src="">Đang tải biểu mẫu...</iframe>
+
+            <div class="qr-section" id="qr-section">
+                <h4 style="color: #28a745;">🎉 Bước cuối cùng: Thanh toán đơn hàng</h4>
+                <p style="font-size: 14px; margin-top: 5px;">Vui lòng quét mã QR bên dưới để thanh toán chuyển khoản.</p>
+                <img src="qr-pay.png" alt="Mã QR Thanh Toán" class="qr-img" onerror="this.src='https://placehold.co/250x250?text=Thay+Anh+QR+Cua+Ban'">
+                <br>
+                <button class="btn-done" onclick="closeModal()">Tôi đã thanh toán hoàn tất</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data 18 loại mỹ phẩm mẫu (Có sẵn ảnh demo từ Unsplash)
+        const allProducts = [];
+        const names = ["Son Môi Matte", "Kem Nền Khóa Nền", "Serum Sáng Da Vitamin C", "Nước Tẩy Trang Cấp Ẩm", "Mascara Dài Mi", "Phấn Phủ Kiềm Dầu", "Kem Chống Nắng SPF50", "Tẩy Tế Bào Chết", "Xịt Khoáng Cấp Nước", "Kem Dưỡng Ẩm Ban Đêm", "Bảng Phấn Mắt 9 Ô", "Má Hồng Dạng Kem", "Chì Kẻ Mày Tự Nhiên", "Sữa Rửa Mặt Dịu Nhẹ", "Tinh Chất Trị Mụn", "Mặt Nạ Giấy Nhau Thai", "Son Dưỡng Trị Thâm", "Kem Lót Mịn Da"];
+        const images = [
+            "https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=400",
+            "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=400",
+            "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=400",
+            "https://images.unsplash.com/photo-1556229174-5e42a09e45af?w=400",
+            "https://images.unsplash.com/photo-1631214503051-a77b31878432?w=400",
+            "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=400",
+            "https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?w=400",
+            "https://images.unsplash.com/photo-1608248597481-496100c80836?w=400",
+            "https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?w=400",
+            "https://images.unsplash.com/photo-1617897903246-719242758050?w=400",
+            "https://images.unsplash.com/photo-1512496015851-a90fb38ba796?w=400",
+            "https://images.unsplash.com/photo-1616949755610-8c9bbc08f138?w=400",
+            "https://images.unsplash.com/photo-1597225244660-1cd128c64284?w=400",
+            "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=400",
+            "https://images.unsplash.com/photo-1626015713026-d8309d97247a?w=400",
+            "https://images.unsplash.com/photo-1567894340315-735d7c361db0?w=400",
+            "https://images.unsplash.com/photo-1601612628452-9e99ced43524?w=400",
+            "https://images.unsplash.com/photo-1611082231994-f67414ee1a44?w=400"
+        ];
+
+        // Khởi tạo mảng 18 sản phẩm hoàn chỉnh
+        for(let i = 0; i < 18; i++) {
+            allProducts.push({
+                id: i + 1,
+                name: names[i],
+                price: ((i + 3) * 45) + ".000đ",
+                img: images[i]
+            });
+        }
+
+        // Cấu hình phân trang & Tìm kiếm
+        let filteredProducts = [...allProducts];
+        const itemsPerPage = 6;
+        let currentPage = 1;
+
+        // Thay link Google Form của bạn vào phần dấu nháy đơn dưới đây
+        const GOOGLE_FORM_LINK = "LINK_GOOGLE_FORM_CỦA_BẠN"; 
+
+        function renderProducts() {
+            const listContainer = document.getElementById("products-list");
+            listContainer.innerHTML = "";
+
+            if(filteredProducts.length === 0) {
+                listContainer.innerHTML = "<p style='grid-column: 1/-1; text-align:center; color:#888;'>Không tìm thấy sản phẩm nào!</p>";
+                return;
+            }
+
+            // Tính toán vị trí cắt mảng sản phẩm theo trang
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const paginatedItems = filteredProducts.slice(startIndex, endIndex);
+
+            paginatedItems.forEach(prod => {
+                const card = document.createElement("div");
+                card.className = "product-card";
+                card.innerHTML = `
+                    <img src="${prod.img}" alt="${prod.name}" class="product-img">
+                    <div class="product-title">${prod.name}</div>
+                    <div class="product-price">${prod.price}</div>
+                    <button class="btn-buy" onclick="openModal('${prod.name}')">Đặt Mua Ngay</button>
+                `;
+                listContainer.appendChild(card);
+            });
+
+            renderPagination();
+        }
+
+        function renderPagination() {
+            const paginationContainer = document.getElementById("pagination-controls");
+            paginationContainer.innerHTML = "";
+
+            const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+            if(totalPages <= 1) return;
+
+            // Nút TRƯỚC
+            const prevBtn = document.createElement("button");
+            prevBtn.className = "page-btn";
+            prevBtn.innerText = "« Trước";
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => { currentPage--; renderProducts(); };
+            paginationContainer.appendChild(prevBtn);
+
+            // Các nút số trang
+            for(let i = 1; i <= totalPages; i++) {
+                const pageBtn = document.createElement("button");
+                pageBtn.className = `page-btn ${i === currentPage ? 'active' : ''}`;
+                pageBtn.innerText = i;
+                pageBtn.onclick = () => { currentPage = i; renderProducts(); };
+                paginationContainer.appendChild(pageBtn);
+            }
+
+            // Nút SAU
+            const nextBtn = document.createElement("button");
+            nextBtn.className = "page-btn";
+            nextBtn.innerText = "Sau »";
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => { currentPage++; renderProducts(); };
+            paginationContainer.appendChild(nextBtn);
+        }
+
+        // Xử lý khi gõ vào ô tìm kiếm
+        function handleSearch() {
+            const query = document.getElementById("search-input").value.toLowerCase().trim();
+            filteredProducts = allProducts.filter(p => p.name.toLowerCase().includes(query));
+            currentPage = 1; // Reset về trang 1 khi tìm kiếm
+            renderProducts();
+        }
+
+        // Điều khiển Modal PopUp
+        function openModal(productName) {
+            document.getElementById("modal-title").innerText = "Đặt mua: " + productName;
+            document.getElementById("google-form-iframe").src = GOOGLE_FORM_LINK;
+            document.getElementById("order-modal").style.display = "flex";
+            document.getElementById("qr-section").style.display = "none";
+
+            // Lắng nghe sự kiện iframe tải xong (Người dùng điền form xong bấm gửi, iframe sẽ load lại/chuyển hướng)
+            const iframe = document.getElementById("google-form-iframe");
+            iframe.onload = function() {
+                // Hiển thị phần QR Code bên dưới form sau khi form được tương tác gửi đi
+                document.getElementById("qr-section").style.display = "block";
+            };
+        }
+
+        function closeModal() {
+            document.getElementById("order-modal").style.display = "none";
+            document.getElementById("google-form-iframe").src = "";
+        }
+
+        // Chạy kết xuất sản phẩm khi load trang lần đầu
+        renderProducts();
+    </script>
+</body>
+</html>
